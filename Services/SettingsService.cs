@@ -105,6 +105,9 @@ internal sealed class AppSettings
     /// <summary>The key of the named session the running Program focus session runs on.</summary>
     public string? FocusSessionNamedSession { get; set; }
 
+    /// <summary>Whether the running session's named session was marked Test when it started.</summary>
+    public bool FocusSessionTest { get; set; }
+
     /// <summary>The firewall profile settings displaced by a network block, saved before anything
     /// changes so a crash cannot lose them. Null means nothing is displaced.</summary>
     public List<FirewallProfileSetting>? FocusSavedFirewall { get; set; }

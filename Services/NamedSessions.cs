@@ -15,6 +15,10 @@ internal sealed class NamedSession
 
     [JsonPropertyOrder(4)] public List<FocusProgramEntry> Programs { get; set; } = [];
 
+    /// <summary>A session for trying FocusDesk out: one started on it ends at the first cancel request
+    /// instead of after the wait. Missing reads as not marked.</summary>
+    [JsonPropertyOrder(5)] public bool Test { get; set; }
+
     public static NamedSession Create(string name, List<FocusProgramEntry>? programs = null) => new()
     {
         Key = NamedSessions.NewKey(),

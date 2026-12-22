@@ -73,9 +73,9 @@ internal static class FocusSessionStages
             FocusSessionStage.Confirm => "FocusDescribeConfirm",
             _                         => "FocusDescribeActive",
         });
-        string kind = text(session.Kind == FocusSessionKind.ProgramFocus
-                               ? "FocusKindProgramFocus"
-                               : "FocusKindScreenBreak");
+        string kind = text(session.Test ? "FocusKindTestSession"
+                           : session.Kind == FocusSessionKind.ProgramFocus ? "FocusKindProgramFocus"
+                           : "FocusKindScreenBreak");
         string held = levers.Count > 0 ? string.Join(", ", levers) : text("FocusDetailNothingHeld");
 
         return string.Format(CultureInfo.CurrentCulture, template, kind, session.MinutesLeft(now) ?? 0, held);
@@ -98,12 +98,15 @@ internal static class FocusSessionStages
 /// nothing published, logged or shown on the tray reads it.</param>
 /// <param name="GraceEndsAt">When the grace period of a fresh start ends; null outside it, and always
 /// for a resumed session.</param>
+/// <param name="Test">Whether the session is marked Test, so a cancel request ends it at once.</param>
+/// <param name="StageEndsAt">When the cancel wait (Ending) or the confirm window (Confirm) runs out;
+/// null in any other stage.</param>
 internal readonly record struct FocusSnapshot(
     FocusSessionStage Stage, DateTimeOffset? StartedAt, DateTimeOffset? EndsAt,
     bool DimsScreen, bool CoversScreen, bool BlocksInput = false, bool BlocksNetwork = false,
     bool LimitsPrograms = false, FocusSessionKind Kind = FocusSessionKind.ScreenBreak, string Goal = "",
     string? NamedSession = null, ProgramFocusMode Mode = ProgramFocusMode.AllowListed,
-    DateTimeOffset? GraceEndsAt = null)
+    DateTimeOffset? GraceEndsAt = null, bool Test = false, DateTimeOffset? StageEndsAt = null)
 {
     public static readonly FocusSnapshot None =
         new(FocusSessionStage.Off, null, null, false, false);
@@ -118,6 +121,11 @@ internal readonly record struct FocusSnapshot(
     /// Rounded up, so a session with seconds left still reads as a minute rather than as none.</summary>
     public int? MinutesLeft(DateTimeOffset now) =>
         EndsAt is { } at ? Math.Max(0, (int)Math.Ceiling((at - now).TotalMinutes)) : null;
+
+    /// <summary>Whole seconds until the cancel wait or the confirm window runs out, rounded up; null
+    /// in any other stage.</summary>
+    public int? StageSecondsLeft(DateTimeOffset now) =>
+        StageEndsAt is { } at ? Math.Max(0, (int)Math.Ceiling((at - now).TotalSeconds)) : null;
 }
 
 /// <summary>Why a session was not armed. <see cref="Armed"/> is the only outcome that changed

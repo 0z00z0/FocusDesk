@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using FocusDesk.Services;
 using Xunit;
 
@@ -26,7 +27,7 @@ public class LocalControlRequestsTests
     {
         var (requests, spy) = Compose(FocusSessionStage.Off, FocusSessionStage.Active);
 
-        Assert.Equal("""{"ok":true}""", requests.Handle($$"""{"cmd":"start","session":"{{Key}}","minutes":25}"""));
+        Assert.StartsWith("""{"ok":true,""", requests.Handle($$"""{"cmd":"start","session":"{{Key}}","minutes":25}"""));
         Assert.Equal(
             new[] { "FocusSessionKind=ProgramFocus", "FocusNamedSession=Writing", "FocusSessionMinutes=25", "FocusSession=True" },
             spy.Calls);
@@ -38,7 +39,7 @@ public class LocalControlRequestsTests
         var (requests, _) = Compose(FocusSessionStage.Off);
 
         Assert.Equal(
-            $$"""{"ok":true,"sessions":[{"key":"{{Key}}","name":"Writing","mode":"Allow only listed programs","inUse":true}]}""",
+            $$$"""{"ok":true,"sessions":[{"key":"{{{Key}}}","name":"Writing","kind":"Program focus","mode":"Allow only listed programs","inUse":true,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}},{"key":"screen","name":"Screen break","kind":"Screen break","mode":null,"inUse":false,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}}]}""",
             requests.Handle("""{"cmd":"sessions"}"""));
     }
 
@@ -48,7 +49,7 @@ public class LocalControlRequestsTests
         var (requests, _) = Compose(FocusSessionStage.Ending);
 
         Assert.Equal(
-            """{"ok":true,"state":"Ending","remainingMinutes":25,"kind":"Screen break","session":null}""",
+            """{"ok":true,"state":"Ending","remainingMinutes":25,"kind":"Screen break","session":null,"test":false,"stageEndsInSeconds":null}""",
             requests.Handle("""{"cmd":"state"}"""));
     }
 
@@ -56,7 +57,6 @@ public class LocalControlRequestsTests
     [InlineData("""{"cmd":"start","session":"Writing"}""")]   // a name, never a key
     [InlineData("""{"cmd":"start","session":"1f8fad5bd9cb469fa16570867728950e"}""")]
     [InlineData("""{"cmd":"start","session":"screen","minutes":0}""")]
-    [InlineData("""{"cmd":"stop"}""")]
     [InlineData("""{"cmd":"cancel"}""")]
     [InlineData("state")]
     public void An_unknown_key_or_request_is_refused_and_writes_nothing(string request)
@@ -68,12 +68,29 @@ public class LocalControlRequestsTests
     }
 
     [Fact]
-    public void No_request_turns_a_session_off()
+    public void Schema_describes_every_dispatched_command_with_a_request_and_a_reply_schema()
+    {
+        var (requests, _) = Compose(FocusSessionStage.Off);
+
+        using var schema = System.Text.Json.JsonDocument.Parse(requests.Handle("""{"cmd":"schema"}"""));
+        var described = schema.RootElement.GetProperty("requests").EnumerateArray().ToList();
+
+        Assert.Equal(requests.Commands.Select(c => c.Name), described.Select(d => d.GetProperty("cmd").GetString()));
+        Assert.All(described, d =>
+        {
+            Assert.Equal("object", d.GetProperty("request").GetProperty("type").GetString());
+            Assert.Equal("object", d.GetProperty("reply").GetProperty("type").GetString());
+        });
+        Assert.Contains("Program focus", schema.RootElement.GetProperty("kinds").EnumerateArray().Select(k => k.GetString()));
+    }
+
+    [Fact]
+    public void Only_stop_turns_a_session_off()
     {
         var (requests, spy) = Compose(FocusSessionStage.Off, FocusSessionStage.Active);
 
         requests.Handle("""{"cmd":"start","session":"screen"}""");
-        foreach (var cmd in new[] { "state", "sessions", "stop", "pause", "cancel" }) requests.Handle($$"""{"cmd":"{{cmd}}"}""");
+        foreach (var cmd in new[] { "state", "sessions", "pause", "cancel" }) requests.Handle($$"""{"cmd":"{{cmd}}"}""");
 
         Assert.Contains("FocusSession=True", spy.Calls);
         Assert.DoesNotContain("FocusSession=False", spy.Calls);

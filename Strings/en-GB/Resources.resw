@@ -201,6 +201,10 @@
     <value>Screen break</value>
     <comment>Kind name leading the session line, glossary term, capitalised.</comment>
   </data>
+  <data name="FocusKindTestSession" xml:space="preserve">
+    <value>Test session</value>
+    <comment>Leads the session line in place of the kind while a session marked Test runs, capitalised.</comment>
+  </data>
   <data name="FocusDetailScreenCovered" xml:space="preserve">
     <value>screen covered</value>
     <comment>One item in the comma-joined list of what a running session holds, lower case, no full stop.</comment>
@@ -501,6 +505,10 @@
     <value>Exit – not during a focus session</value>
     <comment>The same row, greyed out while a focus session runs; the menu shows no hover text, so the reason is in the row; no full stop.</comment>
   </data>
+  <data name="TrayMenuEndTestSession" xml:space="preserve">
+    <value>End test session</value>
+    <comment>Tray menu row shown only while a session marked Test runs; ends it at once; no full stop.</comment>
+  </data>
   <!-- Automatic focus session page and the setup guide window. -->
   <data name="AutomaticSessionSectionLabel" xml:space="preserve">
     <value>Automatic session</value>
@@ -609,6 +617,14 @@
   <data name="NamedSessionModeHeader" xml:space="preserve">
     <value>Mode</value>
     <comment>Card heading for the mode list in an expanded row, noun.</comment>
+  </data>
+  <data name="NamedSessionTestHeader" xml:space="preserve">
+    <value>Test session</value>
+    <comment>Card heading for the Test mark in an expanded row.</comment>
+  </data>
+  <data name="NamedSessionTestDescription" xml:space="preserve">
+    <value>For trying FocusDesk out: a stop ends a session started on this one at once, without the five-minute wait.</value>
+    <comment>Description under the Test mark.</comment>
   </data>
   <data name="ProgramFocusModeAllowListed" xml:space="preserve">
     <value>Allow only listed programs</value>

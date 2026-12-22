@@ -35,7 +35,13 @@ Program focus page, from the tray menu as well as the dashboard. A change from "
 them then. In a screen break the displays stay uncovered and undimmed, and the mouse, keyboard and
 network stay free, until the period ends, so Cancel can be reached. A resumed session has no grace
 period. After it, the machine itself offers no way to end
-a session. FocusDesk does not defend against a determined
+a session.
+
+A named session marked Test (a switch on its row on the Program focus page, locked while a session
+runs) is for trying FocusDesk out. A session started on it shows "Test session" in the tray and the
+status window, and test sessions behave differently: a stop ends one at once, from the local control
+pipe, from Home Assistant's session switch or from the tray menu's "End test session", which shows
+only while one runs. Every other session keeps the staged cancel. FocusDesk does not defend against a determined
 administrator, never closes a program, and does not block per site.
 
 ## Install
@@ -74,21 +80,28 @@ does; at any other time a change while a session runs is refused.
 
 ## Local control pipe
 
-Another program on the same machine, run by the signed-in user, can list the named sessions, start
-one and read the session's state through the named pipe `\\.\pipe\FocusDesk.Control`.
+Another program on the same machine, run by the signed-in user, can list what can be started, start
+it, read the session's state and ask it to stop through the named pipe `\\.\pipe\FocusDesk.Control`.
 Administrator rights are not needed, and no other account and no other machine can connect. Each
 connection sends one line of UTF-8 JSON of at most 256 bytes and gets one JSON line back:
 
-- `{"cmd":"sessions"}` lists each named session's key, name, mode and whether it is in use.
-- `{"cmd":"start","session":"<key>","minutes":25}` starts Program focus on the named session with
-  that key, never its name; `"session":"screen"` starts a Screen break. The minutes are optional,
-  1 to 240. An unknown key is refused.
+- `{"cmd":"sessions"}` lists each named session and the Screen break (key `screen`) with its key,
+  name, kind, mode, whether it is in use, whether it is marked Test, and how it can be stopped.
+- `{"cmd":"start","session":"<key>","minutes":25}` starts the entry with that key, never its name.
+  The minutes are optional, 1 to 240. The reply states the kind, the Test mark, the length and how
+  the session can be stopped.
 - `{"cmd":"state"}` reads the state (Off, Active, Ending, Confirm, as Home Assistant shows it), the
-  minutes left, the kind and the named session.
+  minutes left, the kind, the named session, the Test mark and the seconds left of a cancel wait.
+- `{"cmd":"stop"}` makes the same request as Home Assistant's session switch turned off. Test
+  sessions behave differently: a stop ends one at once. Any other session starts the five-minute
+  wait, and a further stop in the ten seconds after it ends the session; the reply carries the
+  seconds.
+- `{"cmd":"version"}` and `{"cmd":"schema"}` describe the pipe; the schema gives every request and
+  reply as JSON Schema.
 
 A refusal is `{"ok":false,"reason":"<sentence>"}`. A start makes the same settings changes as a
 start from Home Assistant, and is refused where that start would be, for example while a session
-runs. The pipe has no request that stops, pauses or cancels a session.
+runs. The pipe has no pause.
 
 ## Build
 

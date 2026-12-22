@@ -201,6 +201,10 @@
     <value>Skjermpause</value>
     <comment>Kind name leading the session line, glossary term, capitalised.</comment>
   </data>
+  <data name="FocusKindTestSession" xml:space="preserve">
+    <value>Testøkt</value>
+    <comment>Leads the session line in place of the kind while a session marked Test runs, capitalised.</comment>
+  </data>
   <data name="FocusDetailScreenCovered" xml:space="preserve">
     <value>skjermen dekket</value>
     <comment>One item in the comma-joined list of what a running session holds, lower case, no full stop.</comment>
@@ -501,6 +505,10 @@
     <value>Avslutt – ikke under en fokusøkt</value>
     <comment>The same row, greyed out while a focus session runs; the menu shows no hover text, so the reason is in the row; no full stop.</comment>
   </data>
+  <data name="TrayMenuEndTestSession" xml:space="preserve">
+    <value>Avslutt testøkten</value>
+    <comment>Tray menu row shown only while a session marked Test runs; ends it at once; no full stop.</comment>
+  </data>
   <!-- Automatic focus session page and the setup guide window. -->
   <data name="AutomaticSessionSectionLabel" xml:space="preserve">
     <value>Automatisk fokusøkt</value>
@@ -609,6 +617,14 @@
   <data name="NamedSessionModeHeader" xml:space="preserve">
     <value>Modus</value>
     <comment>Card heading for the mode list in an expanded row, noun.</comment>
+  </data>
+  <data name="NamedSessionTestHeader" xml:space="preserve">
+    <value>Testøkt</value>
+    <comment>Card heading for the Test mark in an expanded row.</comment>
+  </data>
+  <data name="NamedSessionTestDescription" xml:space="preserve">
+    <value>For å prøve FocusDesk: en stopp avslutter en økt startet på denne med en gang, uten fem minutters venting.</value>
+    <comment>Description under the Test mark.</comment>
   </data>
   <data name="ProgramFocusModeAllowListed" xml:space="preserve">
     <value>Tillat bare programmene på listen</value>
