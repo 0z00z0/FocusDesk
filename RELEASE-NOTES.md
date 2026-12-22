@@ -9,7 +9,7 @@ in the code. Newest version first; the heading is the version alone, exactly as 
 `FocusDesk.csproj`. A section never carries an installer hash: the workflow adds the one hash the
 updater reads.
 
-## Unreleased
+## 1.3.0
 
 - Another program on the same machine can list the named sessions and the Screen break with how each
   can be ended, start one, read the session's state, ask a session to stop, and read the pipe's

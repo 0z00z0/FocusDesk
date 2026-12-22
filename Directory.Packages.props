@@ -58,7 +58,7 @@
        platform's out-of-band packages; each release also ships an asset for the previous runtime,
        so the latest release serves the net11.0 target. -->
   <ItemGroup>
-    <PackageVersion Include="System.Management" Version="11.0.0" />
+    <PackageVersion Include="System.Management" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
