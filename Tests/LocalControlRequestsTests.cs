@@ -39,7 +39,7 @@ public class LocalControlRequestsTests
         var (requests, _) = Compose(FocusSessionStage.Off);
 
         Assert.Equal(
-            $$$"""{"ok":true,"sessions":[{"key":"{{{Key}}}","name":"Writing","kind":"Program focus","mode":"Allow only listed programs","inUse":true,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}},{"key":"screen","name":"{{{AppText.Get("FocusKindScreenBreakOption")}}}","kind":"Screen break","mode":null,"inUse":false,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}}]}""",
+            $$$"""{"ok":true,"sessions":[{"key":"{{{Key}}}","name":"Writing","kind":"program_focus","kindName":"{{{AppText.Get("FocusKindProgramFocusOption")}}}","mode":"allow_listed_only","modeName":"{{{AppText.Get("ProgramFocusModeAllowListed")}}}","inUse":true,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}},{"key":"screen","name":"{{{AppText.Get("FocusKindScreenBreakOption")}}}","kind":"screen_break","kindName":"{{{AppText.Get("FocusKindScreenBreakOption")}}}","mode":null,"modeName":null,"inUse":false,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}}]}""",
             requests.Handle("""{"cmd":"sessions"}"""));
     }
 
@@ -49,7 +49,7 @@ public class LocalControlRequestsTests
         var (requests, _) = Compose(FocusSessionStage.Ending);
 
         Assert.Equal(
-            """{"ok":true,"state":"Ending","remainingMinutes":25,"kind":"Screen break","session":null,"test":false,"stageEndsInSeconds":null}""",
+            $$"""{"ok":true,"state":"ending","remainingMinutes":25,"kind":"screen_break","kindName":"{{AppText.Get("FocusKindScreenBreakOption")}}","session":null,"test":false,"stageEndsInSeconds":null}""",
             requests.Handle("""{"cmd":"state"}"""));
     }
 
@@ -81,7 +81,26 @@ public class LocalControlRequestsTests
             Assert.Equal("object", d.GetProperty("request").GetProperty("type").GetString());
             Assert.Equal("object", d.GetProperty("reply").GetProperty("type").GetString());
         });
-        Assert.Contains("Program focus", schema.RootElement.GetProperty("kinds").EnumerateArray().Select(k => k.GetString()));
+        Assert.Contains("program_focus", schema.RootElement.GetProperty("kinds").EnumerateArray().Select(k => k.GetProperty("code").GetString()));
+        Assert.Contains("off", schema.RootElement.GetProperty("states").EnumerateArray().Select(s => s.GetString()));
+    }
+
+    [Fact]
+    public void Every_value_has_exactly_one_code_made_of_lower_case_letters_and_underscores()
+    {
+        var tables = new (int Values, string[] Codes)[]
+        {
+            (Enum.GetValues<FocusSessionKind>().Length,  [.. Enum.GetValues<FocusSessionKind>().Select(LocalControlCodes.Kind)]),
+            (Enum.GetValues<ProgramFocusMode>().Length,  [.. Enum.GetValues<ProgramFocusMode>().Select(LocalControlCodes.Mode)]),
+            (Enum.GetValues<FocusSessionStage>().Length, [.. Enum.GetValues<FocusSessionStage>().Select(LocalControlCodes.State)]),
+        };
+
+        Assert.All(tables, t =>
+        {
+            Assert.Equal(t.Values, t.Codes.Length);
+            Assert.Equal(t.Codes.Length, t.Codes.Distinct().Count());
+            Assert.All(t.Codes, code => Assert.Matches("^[a-z]+(_[a-z]+)*$", code));
+        });
     }
 
     [Fact]

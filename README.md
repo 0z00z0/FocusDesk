@@ -90,8 +90,8 @@ connection sends one line of UTF-8 JSON of at most 256 bytes and gets one JSON l
 - `{"cmd":"start","session":"<key>","minutes":25}` starts the entry with that key, never its name.
   The minutes are optional, 1 to 240. The reply states the kind, the Test mark, the length and how
   the session can be stopped.
-- `{"cmd":"state"}` reads the state (Off, Active, Ending, Confirm, as Home Assistant shows it), the
-  minutes left, the kind, the named session, the Test mark and the seconds left of a cancel wait.
+- `{"cmd":"state"}` reads the state (`off`, `active`, `ending` or `confirm`), the minutes left, the
+  kind, the named session, the Test mark and the seconds left of a cancel wait.
 - `{"cmd":"stop"}` makes the same request as Home Assistant's session switch turned off. Test
   sessions behave differently: a stop ends one at once. Any other session starts the five-minute
   wait, and a further stop in the ten seconds after it ends the session; the reply carries the

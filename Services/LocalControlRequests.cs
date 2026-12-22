@@ -43,9 +43,11 @@ internal sealed class LocalControlRequests
                     ["items"] = ObjectSchema(new()
                     {
                         ["key"]   = Typed("string", "What a caller stores and sends to start; the screen break's key is 'screen'."),
-                        ["name"]  = Typed("string", "Text for display; can be changed by the user."),
-                        ["kind"]  = Words(FocusSessionKinds.Options, false, "The kind of session."),
-                        ["mode"]  = Words(ProgramFocusModes.Options, true, "The Program focus mode; null for the screen break."),
+                        ["name"]  = Typed("string", "Text for display, in the interface language; a saved session's name can be changed by the user."),
+                        ["kind"]  = Words(LocalControlCodes.Kinds, false, "The kind of session, as a code."),
+                        ["kindName"] = Typed("string", "The kind as the interface names it, in the interface language; for display only."),
+                        ["mode"]  = Words(LocalControlCodes.Modes, true, "The Program focus mode, as a code; null for the screen break."),
+                        ["modeName"] = Typed(["string", "null"], "The mode as the interface names it, in the interface language; null for the screen break; for display only."),
                         ["inUse"] = Typed("boolean", "True for the session FocusDesk starts when no choice is made."),
                         ["test"]  = Typed("boolean", "True for a session marked Test, which a stop ends at once."),
                         ["stop"]  = StopSchema(),
@@ -60,7 +62,8 @@ internal sealed class LocalControlRequests
                                     "The length in whole minutes; the saved length when left out."),
             }, "session"), ReplySchema(new()
             {
-                ["kind"]    = Words(FocusSessionKinds.Options, false, "The kind of session started."),
+                ["kind"]    = Words(LocalControlCodes.Kinds, false, "The kind of session started, as a code."),
+                ["kindName"] = Typed("string", "The kind as the interface names it, in the interface language; for display only."),
                 ["test"]    = Typed("boolean", "True for a session marked Test, which a stop ends at once."),
                 ["minutes"] = Typed("integer", "The length the session was started for."),
                 ["stop"]    = StopSchema(),
@@ -68,17 +71,18 @@ internal sealed class LocalControlRequests
 
             new("state", RequestSchema("state"), ReplySchema(new()
             {
-                ["state"]              = Words(FocusSessionStages.Words, false, "Off, Active, Ending (the cancel wait) or Confirm (a further stop ends the session)."),
-                ["remainingMinutes"]   = Typed(["integer", "null"], "Whole minutes, rounded up, to the original end; null when Off."),
-                ["kind"]               = Words(FocusSessionKinds.Options, true, "The running kind; null when Off."),
-                ["session"]            = Typed(["string", "null"], "The running saved session's name; null for a screen break or when Off."),
+                ["state"]              = Words(LocalControlCodes.States, false, "off, active, ending (the cancel wait) or confirm (a further stop ends the session)."),
+                ["remainingMinutes"]   = Typed(["integer", "null"], "Whole minutes, rounded up, to the original end; null when off."),
+                ["kind"]               = Words(LocalControlCodes.Kinds, true, "The running kind, as a code; null when off."),
+                ["kindName"]           = Typed(["string", "null"], "The running kind as the interface names it, in the interface language; null when off; for display only."),
+                ["session"]            = Typed(["string", "null"], "The running saved session's name; null for a screen break or when off."),
                 ["test"]               = Typed("boolean", "True while a session marked Test runs."),
                 ["stageEndsInSeconds"] = Typed(["integer", "null"], "Seconds left of the wait (Ending) or the window (Confirm); null otherwise."),
             }), _ => State()),
 
             new("stop", RequestSchema("stop"), ReplySchema(new()
             {
-                ["state"]              = Words(FocusSessionStages.Words, false, "The state straight after the stop: Off when it ended the session, Ending when it started the wait."),
+                ["state"]              = Words(LocalControlCodes.States, false, "The state straight after the stop: off when it ended the session, ending when it started the wait."),
                 ["stageEndsInSeconds"] = Typed("integer", "0 when the session ended; otherwise the seconds until a further stop is accepted."),
                 ["confirmSeconds"]     = Typed("integer", "Only when the wait started: how long the window stays open for the further stop."),
             }, "state", "stageEndsInSeconds"), _ => Stop()),
@@ -92,9 +96,9 @@ internal sealed class LocalControlRequests
             new("schema", RequestSchema("schema"), ReplySchema(new()
             {
                 ["protocol"] = Typed("integer", "As in version."),
-                ["kinds"]    = WordList("The kind words."),
-                ["modes"]    = WordList("The Program focus mode words."),
-                ["states"]   = WordList("The state words."),
+                ["kinds"]    = CodeNameList("The kind codes, each with its display name."),
+                ["modes"]    = CodeNameList("The Program focus mode codes, each with its display name."),
+                ["states"]   = WordList("The state codes."),
                 ["requests"] = new JsonObject
                 {
                     ["type"] = "array",
@@ -135,14 +139,18 @@ internal sealed class LocalControlRequests
             array.Add(new JsonObject
             {
                 ["key"] = n.Key, ["name"] = n.Name,
-                ["kind"] = FocusSessionKinds.Option(FocusSessionKind.ProgramFocus),
-                ["mode"] = ProgramFocusModes.Option(n.Mode),
+                ["kind"] = LocalControlCodes.Kind(FocusSessionKind.ProgramFocus),
+                ["kindName"] = LocalControlCodes.KindName(FocusSessionKind.ProgramFocus),
+                ["mode"] = LocalControlCodes.Mode(n.Mode),
+                ["modeName"] = LocalControlCodes.ModeName(n.Mode),
                 ["inUse"] = n.Key == list.InUseKey, ["test"] = n.Test, ["stop"] = StopCondition(n.Test),
             });
         array.Add(new JsonObject
         {
             ["key"] = ScreenBreakWord, ["name"] = AppText.Get("FocusKindScreenBreakOption"),
-            ["kind"] = FocusSessionKinds.Option(FocusSessionKind.ScreenBreak), ["mode"] = null,
+            ["kind"] = LocalControlCodes.Kind(FocusSessionKind.ScreenBreak),
+            ["kindName"] = LocalControlCodes.KindName(FocusSessionKind.ScreenBreak),
+            ["mode"] = null, ["modeName"] = null,
             ["inUse"] = false, ["test"] = false, ["stop"] = StopCondition(false),
         });
         return new JsonObject { ["ok"] = true, ["sessions"] = array }.ToJsonString();
@@ -166,9 +174,10 @@ internal sealed class LocalControlRequests
         return new JsonObject
         {
             ["ok"] = true,
-            ["state"] = FocusSessionStages.Label(v.FocusStage),
+            ["state"] = LocalControlCodes.State(v.FocusStage),
             ["remainingMinutes"] = running ? v.FocusRemainingMinutes : null,
-            ["kind"] = running ? FocusSessionKinds.Option(v.FocusKind) : null,
+            ["kind"] = running ? LocalControlCodes.Kind(v.FocusKind) : null,
+            ["kindName"] = running ? LocalControlCodes.KindName(v.FocusKind) : null,
             ["session"] = running && v.FocusKind == FocusSessionKind.ProgramFocus ? NameOf(v.NamedSession) : null,
             ["test"] = running && v.FocusTest,
             ["stageEndsInSeconds"] = v.FocusStageSecondsLeft,
@@ -186,7 +195,7 @@ internal sealed class LocalControlRequests
 
         if (_surface() is not { } after) return Refused("The session state cannot be read.");
         if (after.FocusStage == FocusSessionStage.Off)
-            return new JsonObject { ["ok"] = true, ["state"] = "Off", ["stageEndsInSeconds"] = 0 }.ToJsonString();
+            return new JsonObject { ["ok"] = true, ["state"] = LocalControlCodes.State(FocusSessionStage.Off), ["stageEndsInSeconds"] = 0 }.ToJsonString();
         if (after.FocusStage == before.FocusStage)
             return new JsonObject
             {
@@ -197,7 +206,7 @@ internal sealed class LocalControlRequests
         return new JsonObject
         {
             ["ok"] = true,
-            ["state"] = FocusSessionStages.Label(after.FocusStage),
+            ["state"] = LocalControlCodes.State(after.FocusStage),
             ["stageEndsInSeconds"] = after.FocusStageSecondsLeft,
             ["confirmSeconds"] = (int)FocusSessionStages.ConfirmWindow.TotalSeconds,
         }.ToJsonString();
@@ -220,9 +229,11 @@ internal sealed class LocalControlRequests
         {
             ["ok"] = true,
             ["protocol"] = Protocol,
-            ["kinds"] = new JsonArray([.. FocusSessionKinds.Options.Select(w => (JsonNode?)w)]),
-            ["modes"] = new JsonArray([.. ProgramFocusModes.Options.Select(w => (JsonNode?)w)]),
-            ["states"] = new JsonArray([.. FocusSessionStages.Words.Select(w => (JsonNode?)w)]),
+            ["kinds"] = new JsonArray([.. Enum.GetValues<FocusSessionKind>().Select(k => (JsonNode?)new JsonObject
+                { ["code"] = LocalControlCodes.Kind(k), ["name"] = LocalControlCodes.KindName(k) })]),
+            ["modes"] = new JsonArray([.. Enum.GetValues<ProgramFocusMode>().Select(m => (JsonNode?)new JsonObject
+                { ["code"] = LocalControlCodes.Mode(m), ["name"] = LocalControlCodes.ModeName(m) })]),
+            ["states"] = new JsonArray([.. LocalControlCodes.States.Select(w => (JsonNode?)w)]),
             ["requests"] = requests,
             ["refusal"] = ObjectSchema(new()
             {
@@ -276,7 +287,8 @@ internal sealed class LocalControlRequests
             ? new JsonObject
             {
                 ["ok"] = true,
-                ["kind"] = FocusSessionKinds.Option(after.FocusKind),
+                ["kind"] = LocalControlCodes.Kind(after.FocusKind),
+                ["kindName"] = LocalControlCodes.KindName(after.FocusKind),
                 ["test"] = after.FocusTest,
                 ["minutes"] = minutes ?? after.FocusSessionMinutes,
                 ["stop"] = StopCondition(after.FocusTest),
@@ -314,6 +326,17 @@ internal sealed class LocalControlRequests
     private static JsonObject WordList(string description) => new()
     {
         ["type"] = "array", ["items"] = new JsonObject { ["type"] = "string" }, ["description"] = description,
+    };
+
+    private static JsonObject CodeNameList(string description) => new()
+    {
+        ["type"] = "array",
+        ["items"] = ObjectSchema(new()
+        {
+            ["code"] = Typed("string", "The technical code; never changes with the language."),
+            ["name"] = Typed("string", "The display name, in the interface language."),
+        }),
+        ["description"] = description,
     };
 
     private static JsonObject ObjectSchema(JsonObject properties, params string[] required) => new()
