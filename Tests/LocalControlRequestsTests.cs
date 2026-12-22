@@ -39,7 +39,7 @@ public class LocalControlRequestsTests
         var (requests, _) = Compose(FocusSessionStage.Off);
 
         Assert.Equal(
-            $$$"""{"ok":true,"sessions":[{"key":"{{{Key}}}","name":"Writing","kind":"Program focus","mode":"Allow only listed programs","inUse":true,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}},{"key":"screen","name":"Screen break","kind":"Screen break","mode":null,"inUse":false,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}}]}""",
+            $$$"""{"ok":true,"sessions":[{"key":"{{{Key}}}","name":"Writing","kind":"Program focus","mode":"Allow only listed programs","inUse":true,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}},{"key":"screen","name":"{{{AppText.Get("FocusKindScreenBreakOption")}}}","kind":"Screen break","mode":null,"inUse":false,"test":false,"stop":{"immediate":false,"waitSeconds":300,"confirmSeconds":10}}]}""",
             requests.Handle("""{"cmd":"sessions"}"""));
     }
 
