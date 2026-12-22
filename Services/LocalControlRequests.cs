@@ -141,7 +141,7 @@ internal sealed class LocalControlRequests
             });
         array.Add(new JsonObject
         {
-            ["key"] = ScreenBreakWord, ["name"] = FocusSessionKinds.ScreenBreakOption,
+            ["key"] = ScreenBreakWord, ["name"] = AppText.Get("FocusKindScreenBreakOption"),
             ["kind"] = FocusSessionKinds.Option(FocusSessionKind.ScreenBreak), ["mode"] = null,
             ["inUse"] = false, ["test"] = false, ["stop"] = StopCondition(false),
         });
