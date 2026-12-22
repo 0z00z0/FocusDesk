@@ -74,20 +74,21 @@ does; at any other time a change while a session runs is refused.
 
 ## Local control pipe
 
-Another program on the same machine, run by the signed-in user, can start a session and read its
-state through the named pipe `FocusDesk.LocalControl`. Administrator rights are not needed, and no
-other account and no other machine can connect. Each connection sends one UTF-8 line of at most 256
-bytes and gets one line back:
+Another program on the same machine, run by the signed-in user, can list the named sessions, start
+one and read the session's state through the named pipe `\\.\pipe\FocusDesk.Control`.
+Administrator rights are not needed, and no other account and no other machine can connect. Each
+connection sends one line of UTF-8 JSON of at most 256 bytes and gets one JSON line back:
 
-- `start <key> [minutes]` starts Program focus on the named session with that key, the generated key
-  stored in `settings.json`, never its name. An unknown key is refused.
-- `start screen-break [minutes]` starts a Screen break.
-- `state` reads the session.
+- `{"cmd":"sessions"}` lists each named session's key, name, mode and whether it is in use.
+- `{"cmd":"start","session":"<key>","minutes":25}` starts Program focus on the named session with
+  that key, never its name; `"session":"screen"` starts a Screen break. The minutes are optional,
+  1 to 240. An unknown key is refused.
+- `{"cmd":"state"}` reads the state (Off, Active, Ending, Confirm, as Home Assistant shows it), the
+  minutes left, the kind and the named session.
 
-A reply is `ok <state> [minutes left]`, with the state words Home Assistant shows (Off, Active,
-Ending, Confirm), or `refused <reason>`. A start makes the same settings changes as a start from Home
-Assistant, and is refused where that start would be, for example while a session runs. The pipe has
-no request that stops, pauses or cancels a session.
+A refusal is `{"ok":false,"reason":"<sentence>"}`. A start makes the same settings changes as a
+start from Home Assistant, and is refused where that start would be, for example while a session
+runs. The pipe has no request that stops, pauses or cancels a session.
 
 ## Build
 

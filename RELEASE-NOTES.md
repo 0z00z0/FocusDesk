@@ -11,8 +11,9 @@ updater reads.
 
 ## Unreleased
 
-- Another program on the same machine can start a named session or a Screen break and read the
-  session's state through a local named pipe, without administrator rights; it cannot stop a session.
+- Another program on the same machine can list the named sessions, start one or a Screen break, and
+  read the session's state through a local named pipe, without administrator rights; it cannot stop
+  a session.
 
 ## 1.2.3
 

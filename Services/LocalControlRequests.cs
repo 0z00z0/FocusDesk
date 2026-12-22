@@ -1,61 +1,108 @@
-using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace FocusDesk.Services;
 
-/// <summary>The local control pipe's requests, one line in, one line out; no request stops a session,
-/// since the staged cancel from MQTT is the only early end.</summary>
+/// <summary>The saved named sessions and the one in use, as the pipe reads them.</summary>
+internal readonly record struct NamedSessionList(IReadOnlyList<NamedSession> Sessions, string InUseKey);
+
+/// <summary>The local control pipe's requests, one JSON line in, one JSON line out; no request stops a
+/// session, since the staged cancel from MQTT is the only early end.</summary>
 internal sealed class LocalControlRequests(
-    ISettingsActions settings, Func<SurfaceState?> surface, Func<string, string?> namedSessionOption)
+    ISettingsActions settings, Func<SurfaceState?> surface, Func<NamedSessionList> sessions)
 {
+    public const string ScreenBreakWord = "screen";
+
     private const string Source = "local_control_pipe";
 
     public string Handle(string request)
     {
-        string[] words = (request ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 1 && words[0] == "state") return State();
-        if (words.Length is 2 or 3 && words[0] == "start") return Start(words[1], words.Length == 3 ? words[2] : null);
-        return Refused("the request is not one of 'state', 'start <key> [minutes]' or 'start screen-break [minutes]'.");
+        JsonElement root;
+        try { root = JsonDocument.Parse(request ?? "").RootElement.Clone(); }
+        catch (JsonException) { return Refused("The request is not one line of JSON."); }
+
+        string? cmd = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("cmd", out var c)
+                      && c.ValueKind == JsonValueKind.String ? c.GetString() : null;
+        return cmd switch
+        {
+            "sessions" => Sessions(),
+            "state"    => State(),
+            "start"    => Start(root),
+            _          => Refused("The request is not one of sessions, start or state."),
+        };
     }
 
-    private string State() =>
-        surface() is { } v ? Ok(v) : Refused("the session state cannot be read.");
+    private string Sessions()
+    {
+        var list = sessions();
+        var array = new JsonArray();
+        foreach (var n in list.Sessions)
+            array.Add(new JsonObject
+            {
+                ["key"] = n.Key, ["name"] = n.Name, ["mode"] = ProgramFocusModes.Option(n.Mode),
+                ["inUse"] = n.Key == list.InUseKey,
+            });
+        return new JsonObject { ["ok"] = true, ["sessions"] = array }.ToJsonString();
+    }
+
+    private string State()
+    {
+        if (surface() is not { } v) return Refused("The session state cannot be read.");
+        bool running = v.FocusStage != FocusSessionStage.Off;
+        return new JsonObject
+        {
+            ["ok"] = true,
+            ["state"] = FocusSessionStages.Label(v.FocusStage),
+            ["remainingMinutes"] = running ? v.FocusRemainingMinutes : null,
+            ["kind"] = running ? FocusSessionKinds.Option(v.FocusKind) : null,
+            ["session"] = running && v.FocusKind == FocusSessionKind.ProgramFocus ? NameOf(v.NamedSession) : null,
+        }.ToJsonString();
+    }
+
+    // The surface names a session by its option; the option's place in the list is the session's.
+    private string? NameOf(string? option)
+    {
+        var list = sessions().Sessions;
+        int index = option is null ? -1 : NamedSessions.Options(list).ToList().IndexOf(option);
+        return index < 0 ? null : list[index].Name;
+    }
 
     // Refused before any write while a session runs, so the next session's length stays as it was.
-    private string Start(string target, string? minutesWord)
+    private string Start(JsonElement root)
     {
+        if (!root.TryGetProperty("session", out var s) || s.ValueKind != JsonValueKind.String)
+            return Refused("The start names no session.");
+        string target = s.GetString()!;
+
         int? minutes = null;
-        if (minutesWord is not null)
+        if (root.TryGetProperty("minutes", out var m) && m.ValueKind != JsonValueKind.Null)
         {
-            if (!int.TryParse(minutesWord, NumberStyles.None, CultureInfo.InvariantCulture, out int m)
-                || m < FocusSessionEngine.MinMinutes || m > FocusSessionEngine.MaxMinutes)
-                return Refused($"the length is not a whole number of minutes from {FocusSessionEngine.MinMinutes} to {FocusSessionEngine.MaxMinutes}.");
-            minutes = m;
+            if (m.ValueKind != JsonValueKind.Number || !m.TryGetInt32(out int length)
+                || length < FocusSessionEngine.MinMinutes || length > FocusSessionEngine.MaxMinutes)
+                return Refused($"The length is not a whole number of minutes from {FocusSessionEngine.MinMinutes} to {FocusSessionEngine.MaxMinutes}.");
+            minutes = length;
         }
 
         string? option = null;
-        if (target != FocusSessionKinds.ScreenBreakWord)
+        if (target != ScreenBreakWord)
         {
-            option = namedSessionOption(target);
-            if (option is null) return Refused("the key names no named session.");
+            option = NamedSessions.OptionOf(sessions().Sessions, target);
+            if (option is null) return Refused("The key names no saved session.");
         }
 
-        if (surface() is not { } before) return Refused("the session state cannot be read.");
-        if (before.FocusStage != FocusSessionStage.Off) return Refused("a session is already running.");
+        if (surface() is not { } before) return Refused("The session state cannot be read.");
+        if (before.FocusStage != FocusSessionStage.Off) return Refused("A session is already running.");
 
         settings.SetFocusSessionKind(option is null ? FocusSessionKind.ScreenBreak : FocusSessionKind.ProgramFocus);
         if (option is not null) settings.SetFocusNamedSession(option);
-        if (minutes is { } length) settings.SetFocusSessionMinutes(length);
+        if (minutes is { } value) settings.SetFocusSessionMinutes(value);
         settings.SetFocusSession(true, Source);
 
-        return surface() is { FocusStage: not FocusSessionStage.Off } after
-            ? Ok(after)
-            : Refused("the session could not start; the log says why.");
+        return surface() is { FocusStage: not FocusSessionStage.Off }
+            ? new JsonObject { ["ok"] = true }.ToJsonString()
+            : Refused("FocusDesk could not start the session; its log says why.");
     }
 
-    private static string Ok(SurfaceState v) =>
-        v.FocusRemainingMinutes is { } left
-            ? $"ok {FocusSessionStages.Label(v.FocusStage)} {left.ToString(CultureInfo.InvariantCulture)}"
-            : $"ok {FocusSessionStages.Label(v.FocusStage)}";
-
-    private static string Refused(string reason) => "refused " + reason;
+    public static string Refused(string reason) =>
+        new JsonObject { ["ok"] = false, ["reason"] = reason }.ToJsonString();
 }

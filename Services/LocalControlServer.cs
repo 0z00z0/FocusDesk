@@ -9,7 +9,7 @@ namespace FocusDesk.Services;
 /// out, then the connection closes. Open to the signed-in user only, never across the network.</summary>
 internal sealed class LocalControlServer : IDisposable
 {
-    public const string PipeName = "FocusDesk.LocalControl";
+    public const string PipeName = "FocusDesk.Control";
 
     private const int RequestCap = 256;
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(2);
@@ -28,7 +28,7 @@ internal sealed class LocalControlServer : IDisposable
     public static LocalControlServer Start() => new(new LocalControlRequests(
         new MqttCommandActions(_ => ActionCause.LocalPipe()),
         () => SurfaceReader.Read(),
-        key => SettingsService.Read(s => NamedSessions.OptionOf(s.NamedSessions, key))));
+        () => SettingsService.Read(s => new NamedSessionList([.. s.NamedSessions], NamedSessions.InUse(s).Key))));
 
     private async Task ListenAsync()
     {
@@ -65,11 +65,11 @@ internal sealed class LocalControlServer : IDisposable
             {
                 reply = await ReadLineAsync(pipe, reading.Token).ConfigureAwait(false) is { } request
                     ? _requests.Handle(request)
-                    : "refused the request is longer than 256 bytes.";
+                    : LocalControlRequests.Refused("The request is longer than 256 bytes.");
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
-                reply = "refused no request line arrived in time.";
+                reply = LocalControlRequests.Refused("No request line arrived in time.");
             }
         }
 

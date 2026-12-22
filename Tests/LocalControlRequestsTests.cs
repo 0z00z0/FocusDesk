@@ -13,10 +13,11 @@ public class LocalControlRequestsTests
     {
         var spy = new FakeSettingsActions();
         var queue = new Queue<FocusSessionStage>(stages);
+        var writing = new NamedSession { Key = Key, Name = "Writing" };
         var requests = new LocalControlRequests(
             spy,
             () => MqttTestBed.Surface(focusStage: queue.Count > 1 ? queue.Dequeue() : queue.Peek(), focusRemaining: 25),
-            key => key == Key ? "Writing" : null);
+            () => new NamedSessionList([writing], Key));
         return (requests, spy);
     }
 
@@ -25,23 +26,44 @@ public class LocalControlRequestsTests
     {
         var (requests, spy) = Compose(FocusSessionStage.Off, FocusSessionStage.Active);
 
-        Assert.Equal("ok Active 25", requests.Handle($"start {Key} 25"));
+        Assert.Equal("""{"ok":true}""", requests.Handle($$"""{"cmd":"start","session":"{{Key}}","minutes":25}"""));
         Assert.Equal(
             new[] { "FocusSessionKind=ProgramFocus", "FocusNamedSession=Writing", "FocusSessionMinutes=25", "FocusSession=True" },
             spy.Calls);
     }
 
+    [Fact]
+    public void Sessions_lists_key_name_mode_and_in_use()
+    {
+        var (requests, _) = Compose(FocusSessionStage.Off);
+
+        Assert.Equal(
+            $$"""{"ok":true,"sessions":[{"key":"{{Key}}","name":"Writing","mode":"Allow only listed programs","inUse":true}]}""",
+            requests.Handle("""{"cmd":"sessions"}"""));
+    }
+
+    [Fact]
+    public void State_reads_the_stage_word_and_minutes_left()
+    {
+        var (requests, _) = Compose(FocusSessionStage.Ending);
+
+        Assert.Equal(
+            """{"ok":true,"state":"Ending","remainingMinutes":25,"kind":"Screen break","session":null}""",
+            requests.Handle("""{"cmd":"state"}"""));
+    }
+
     [Theory]
-    [InlineData("start Writing")]                   // a name, never a key
-    [InlineData("start 1f8fad5bd9cb469fa16570867728950e")]
-    [InlineData("stop")]
-    [InlineData("cancel")]
-    [InlineData("start screen-break 0")]
+    [InlineData("""{"cmd":"start","session":"Writing"}""")]   // a name, never a key
+    [InlineData("""{"cmd":"start","session":"1f8fad5bd9cb469fa16570867728950e"}""")]
+    [InlineData("""{"cmd":"start","session":"screen","minutes":0}""")]
+    [InlineData("""{"cmd":"stop"}""")]
+    [InlineData("""{"cmd":"cancel"}""")]
+    [InlineData("state")]
     public void An_unknown_key_or_request_is_refused_and_writes_nothing(string request)
     {
         var (requests, spy) = Compose(FocusSessionStage.Active);
 
-        Assert.StartsWith("refused ", requests.Handle(request));
+        Assert.StartsWith("""{"ok":false,"reason":""", requests.Handle(request));
         Assert.Empty(spy.Calls);
     }
 
@@ -50,9 +72,10 @@ public class LocalControlRequestsTests
     {
         var (requests, spy) = Compose(FocusSessionStage.Off, FocusSessionStage.Active);
 
-        requests.Handle("start screen-break");
-        foreach (var request in new[] { "state", "stop", "start off", "pause" }) requests.Handle(request);
+        requests.Handle("""{"cmd":"start","session":"screen"}""");
+        foreach (var cmd in new[] { "state", "sessions", "stop", "pause", "cancel" }) requests.Handle($$"""{"cmd":"{{cmd}}"}""");
 
+        Assert.Contains("FocusSession=True", spy.Calls);
         Assert.DoesNotContain("FocusSession=False", spy.Calls);
     }
 }
