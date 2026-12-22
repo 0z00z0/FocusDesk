@@ -21,6 +21,7 @@ public partial class App : Application
     internal const string CrashLineFileName = "crash.log";
 
     private Window? _hostWindow;
+    private LocalControlServer? _localControl;
 
     // Held for the life of the process: the arms stay registered until it ends.
     private readonly CrashHandlers _crashHandlers;
@@ -110,6 +111,7 @@ public partial class App : Application
             // through the engine's own change event. Home Assistant is the only way a session is
             // ended early, so this is what makes the application's own description true.
             MqttService.Start();
+            _localControl = LocalControlServer.Start();
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
             FocusSessionService.Start();
@@ -166,6 +168,9 @@ public partial class App : Application
 
         try { TrayIconHost.Stop(); }
         catch (Exception ex) { AppLog.Error("Shutdown.TrayIconHost", ex); }
+
+        try { _localControl?.Dispose(); }
+        catch (Exception ex) { AppLog.Error("Shutdown.LocalControlServer", ex); }
 
         try
         {

@@ -9,6 +9,11 @@ in the code. Newest version first; the heading is the version alone, exactly as 
 `FocusDesk.csproj`. A section never carries an installer hash: the workflow adds the one hash the
 updater reads.
 
+## Unreleased
+
+- Another program on the same machine can start a named session or a Screen break and read the
+  session's state through a local named pipe, without administrator rights; it cannot stop a session.
+
 ## 1.2.3
 
 - The shared libraries FocusDesk is built on are at their latest stable releases.

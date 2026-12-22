@@ -1,0 +1,58 @@
+using System.Collections.Generic;
+using FocusDesk.Services;
+using Xunit;
+
+namespace FocusDesk.Tests;
+
+public class LocalControlRequestsTests
+{
+    private const string Key = "0f8fad5bd9cb469fa16570867728950e";
+
+    private static (LocalControlRequests Requests, FakeSettingsActions Spy) Compose(
+        params FocusSessionStage[] stages)
+    {
+        var spy = new FakeSettingsActions();
+        var queue = new Queue<FocusSessionStage>(stages);
+        var requests = new LocalControlRequests(
+            spy,
+            () => MqttTestBed.Surface(focusStage: queue.Count > 1 ? queue.Dequeue() : queue.Peek(), focusRemaining: 25),
+            key => key == Key ? "Writing" : null);
+        return (requests, spy);
+    }
+
+    [Fact]
+    public void A_start_with_a_key_goes_through_the_seam_in_order()
+    {
+        var (requests, spy) = Compose(FocusSessionStage.Off, FocusSessionStage.Active);
+
+        Assert.Equal("ok Active 25", requests.Handle($"start {Key} 25"));
+        Assert.Equal(
+            new[] { "FocusSessionKind=ProgramFocus", "FocusNamedSession=Writing", "FocusSessionMinutes=25", "FocusSession=True" },
+            spy.Calls);
+    }
+
+    [Theory]
+    [InlineData("start Writing")]                   // a name, never a key
+    [InlineData("start 1f8fad5bd9cb469fa16570867728950e")]
+    [InlineData("stop")]
+    [InlineData("cancel")]
+    [InlineData("start screen-break 0")]
+    public void An_unknown_key_or_request_is_refused_and_writes_nothing(string request)
+    {
+        var (requests, spy) = Compose(FocusSessionStage.Active);
+
+        Assert.StartsWith("refused ", requests.Handle(request));
+        Assert.Empty(spy.Calls);
+    }
+
+    [Fact]
+    public void No_request_turns_a_session_off()
+    {
+        var (requests, spy) = Compose(FocusSessionStage.Off, FocusSessionStage.Active);
+
+        requests.Handle("start screen-break");
+        foreach (var request in new[] { "state", "stop", "start off", "pause" }) requests.Handle(request);
+
+        Assert.DoesNotContain("FocusSession=False", spy.Calls);
+    }
+}

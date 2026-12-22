@@ -72,6 +72,23 @@ whatever language FocusDesk runs in. A mode set while no session runs is the mod
 period after a start it changes the running session's mode only, and opens programs as the dashboard
 does; at any other time a change while a session runs is refused.
 
+## Local control pipe
+
+Another program on the same machine, run by the signed-in user, can start a session and read its
+state through the named pipe `FocusDesk.LocalControl`. Administrator rights are not needed, and no
+other account and no other machine can connect. Each connection sends one UTF-8 line of at most 256
+bytes and gets one line back:
+
+- `start <key> [minutes]` starts Program focus on the named session with that key, the generated key
+  stored in `settings.json`, never its name. An unknown key is refused.
+- `start screen-break [minutes]` starts a Screen break.
+- `state` reads the session.
+
+A reply is `ok <state> [minutes left]`, with the state words Home Assistant shows (Off, Active,
+Ending, Confirm), or `refused <reason>`. A start makes the same settings changes as a start from Home
+Assistant, and is refused where that start would be, for example while a session runs. The pipe has
+no request that stops, pauses or cancels a session.
+
 ## Build
 
 Building needs the .NET 11 SDK and read access to the ZeroZero package feed. The installer and the
