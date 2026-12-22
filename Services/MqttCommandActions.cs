@@ -52,17 +52,24 @@ internal sealed class MqttCommandActions : ISettingsActions
     /// waiting for the next pass.</summary>
     public event Action? Changed;
 
+    private readonly Func<string, ActionCause> _cause;
+
+    /// <param name="cause">The cause a write names, from the entity id it arrived on. Home Assistant
+    /// by default; the local control pipe passes its own, so its starts name the pipe.</param>
+    public MqttCommandActions(Func<string, ActionCause>? cause = null) =>
+        _cause = cause ?? ActionCause.HomeAssistant;
+
     // Through the service rather than a plain write: the display is what changes, and the record of
     // what to put back is written inside it. A plain settings write would reach neither.
     public void SetScreenBrightness(int percent, string entityId)
     {
-        ScreenBrightnessService.Set(percent, ActionCause.HomeAssistant(entityId));
+        ScreenBrightnessService.Set(percent, _cause(entityId));
         Raise();
     }
 
     public void RestoreScreenBrightness(string entityId)
     {
-        ScreenBrightnessService.Restore(ActionCause.HomeAssistant(entityId));
+        ScreenBrightnessService.Restore(_cause(entityId));
         Raise();
     }
 
@@ -70,8 +77,8 @@ internal sealed class MqttCommandActions : ISettingsActions
     // before anything else happens.
     public void SetFocusSession(bool on, string entityId)
     {
-        if (on) FocusSessionService.Arm(ActionCause.HomeAssistant(entityId));
-        else FocusSessionService.RequestCancel(ActionCause.HomeAssistant(entityId));
+        if (on) FocusSessionService.Arm(_cause(entityId));
+        else FocusSessionService.RequestCancel(_cause(entityId));
         Raise();
     }
 
@@ -100,7 +107,7 @@ internal sealed class MqttCommandActions : ISettingsActions
     {
         if (FocusSessionService.LeversAreLocked)
         {
-            var outcome = FocusSessionService.ChangeMode(mode, ActionCause.HomeAssistant(entityId));
+            var outcome = FocusSessionService.ChangeMode(mode, _cause(entityId));
             if (outcome is not (FocusGraceChange.Changed or FocusGraceChange.Unchanged))
                 AppLog.Info($"Focus: the mode could not change while a session is running ({outcome}).");
         }

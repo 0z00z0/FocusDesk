@@ -72,6 +72,24 @@ whatever language FocusDesk runs in. A mode set while no session runs is the mod
 period after a start it changes the running session's mode only, and opens programs as the dashboard
 does; at any other time a change while a session runs is refused.
 
+## Local control pipe
+
+Another program on the same machine, run by the signed-in user, can list the named sessions, start
+one and read the session's state through the named pipe `\\.\pipe\FocusDesk.Control`.
+Administrator rights are not needed, and no other account and no other machine can connect. Each
+connection sends one line of UTF-8 JSON of at most 256 bytes and gets one JSON line back:
+
+- `{"cmd":"sessions"}` lists each named session's key, name, mode and whether it is in use.
+- `{"cmd":"start","session":"<key>","minutes":25}` starts Program focus on the named session with
+  that key, never its name; `"session":"screen"` starts a Screen break. The minutes are optional,
+  1 to 240. An unknown key is refused.
+- `{"cmd":"state"}` reads the state (Off, Active, Ending, Confirm, as Home Assistant shows it), the
+  minutes left, the kind and the named session.
+
+A refusal is `{"ok":false,"reason":"<sentence>"}`. A start makes the same settings changes as a
+start from Home Assistant, and is refused where that start would be, for example while a session
+runs. The pipe has no request that stops, pauses or cancels a session.
+
 ## Build
 
 Building needs the .NET 11 SDK and read access to the ZeroZero package feed. The installer and the

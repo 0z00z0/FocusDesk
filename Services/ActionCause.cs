@@ -40,6 +40,10 @@ internal readonly record struct ActionCause
     public static ActionCause HomeAssistant(string entityId) =>
         new($"MQTT, on the '{entityId}' entity");
 
+    /// <summary>A request from another program on this machine, through the local control pipe.</summary>
+    public static ActionCause LocalPipe() =>
+        new($"the local control pipe '{LocalControlServer.PipeName}'");
+
     /// <summary>A control on the Settings window, naming its page.</summary>
     public static ActionCause SettingsPage(string page) =>
         new($"the {page} page of the Settings window");
