@@ -44,6 +44,10 @@ internal readonly record struct ActionCause
     public static ActionCause LocalPipe() =>
         new($"the local control pipe '{LocalControlServer.PipeName}'");
 
+    /// <summary>A row of the notification-area icon's menu, naming the row.</summary>
+    public static ActionCause TrayMenu(string row) =>
+        new($"the '{row}' row of the notification-area menu");
+
     /// <summary>A control on the Settings window, naming its page.</summary>
     public static ActionCause SettingsPage(string page) =>
         new($"the {page} page of the Settings window");

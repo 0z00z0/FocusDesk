@@ -109,7 +109,8 @@ internal static class FocusSessionService
             return FocusArmOutcome.NamedSessionMissing;
         }
         var plan = FocusSessionPlan.For(kind ?? storedKind, network, screen, input, session.Key,
-                                        mode ?? session.Mode, session.Programs.Any(p => p.StartWithSession));
+                                        mode ?? session.Mode, session.Programs.Any(p => p.StartWithSession),
+                                        session.Test);
 
         FocusArmOutcome outcome;
         lock (_armGate)
@@ -253,17 +254,18 @@ internal sealed class SettingsFocusSessionRecord : IFocusSessionRecord
 {
     public FocusSessionRecord? Read()
     {
-        var (startedAt, endsAt, screen, cover, input, network, programs, kind, goal, named, mode) = SettingsService.Read(
+        var (startedAt, endsAt, screen, cover, input, network, programs, kind, goal, named, mode, test) = SettingsService.Read(
             s => (s.FocusSessionStartedAt, s.FocusSessionEndsAt, s.FocusSessionDimmedScreen,
                   s.FocusSessionCoveredScreen, s.FocusSessionBlockedInput,
                   s.FocusSessionBlockedNetwork, s.FocusSessionLimitedPrograms,
-                  s.FocusSessionRunningKind, s.FocusSessionGoal, s.FocusSessionNamedSession, s.FocusSessionMode));
+                  s.FocusSessionRunningKind, s.FocusSessionGoal, s.FocusSessionNamedSession, s.FocusSessionMode,
+                  s.FocusSessionTest));
         // A document written before the start time was recorded falls back to the end time, which
         // reads as a session with no length. Only the cover's ring uses it, and such a document
         // carries no cover lever, so nothing draws from the fallback.
         return endsAt is { } ends
             ? new FocusSessionRecord(startedAt ?? ends, ends, screen, cover, input, network, programs, kind,
-                                     FocusSessionGoal.Clean(goal), named, mode)
+                                     FocusSessionGoal.Clean(goal), named, mode, test)
             : null;
     }
 
@@ -280,6 +282,7 @@ internal sealed class SettingsFocusSessionRecord : IFocusSessionRecord
         s.FocusSessionGoal = session.Goal.Length > 0 ? session.Goal : null;
         s.FocusSessionNamedSession = session.NamedSession;
         s.FocusSessionMode = session.Mode;
+        s.FocusSessionTest = session.Test;
     });
 
     public void Clear() => SettingsService.Update(s =>
@@ -290,6 +293,7 @@ internal sealed class SettingsFocusSessionRecord : IFocusSessionRecord
         s.FocusSessionGoal = null;
         s.FocusSessionNamedSession = null;
         s.FocusSessionMode = ProgramFocusMode.AllowListed;
+        s.FocusSessionTest = false;
         s.FocusSessionDimmedScreen = false;
         s.FocusSessionCoveredScreen = false;
         s.FocusSessionBlockedInput = false;

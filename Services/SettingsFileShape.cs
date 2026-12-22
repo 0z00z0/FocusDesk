@@ -111,11 +111,12 @@ internal sealed class SettingsFile
         [JsonPropertyOrder(22)] public string? FocusSessionGoal { get; set; }
         [JsonPropertyOrder(23)] public ProgramFocusMode FocusSessionMode { get; set; }
         [JsonPropertyOrder(24)] public string? FocusSessionNamedSession { get; set; }
-        [JsonPropertyOrder(25)] public List<FirewallProfileSetting>? FocusSavedFirewall { get; set; }
+        [JsonPropertyOrder(25)] public bool FocusSessionTest { get; set; }
+        [JsonPropertyOrder(26)] public List<FirewallProfileSetting>? FocusSavedFirewall { get; set; }
 
         // An earlier document's path list, read to migrate and never written: null on every write,
         // and a null key is left out. The store keeps the earlier bytes where they stand.
-        [JsonPropertyOrder(26), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        [JsonPropertyOrder(27), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<string>? FocusAllowedPrograms { get; set; }
     }
 
@@ -202,6 +203,7 @@ internal sealed class SettingsFile
                 FocusSessionGoal          = s.FocusSessionGoal,
                 FocusSessionMode          = s.FocusSessionMode,
                 FocusSessionNamedSession  = s.FocusSessionNamedSession,
+                FocusSessionTest          = s.FocusSessionTest,
                 FocusSavedFirewall        = s.FocusSavedFirewall,
             },
         };
@@ -269,6 +271,7 @@ internal sealed class SettingsFile
         FocusSessionGoal          = Focus.FocusSessionGoal,
         FocusSessionMode          = Focus.FocusSessionMode,
         FocusSessionNamedSession  = Focus.FocusSessionNamedSession,
+        FocusSessionTest          = Focus.FocusSessionTest,
         FocusSavedFirewall        = Focus.FocusSavedFirewall,
 
         PromoteTrayIcon               = Appearance.PromoteTrayIcon ?? false,

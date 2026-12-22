@@ -130,10 +130,25 @@ public sealed partial class ProgramFocusSettingsPanel : UserControl
             if (modeBox.SelectedItem is ComboBoxItem { Tag: ProgramFocusMode chosen }) CommitMode(key, chosen);
         };
 
+        // Weakens the session, so it greys while one runs like every other control here; the running
+        // session keeps the mark it started with.
+        var testToggle = new ToggleSwitch { IsOn = session.Test };
+        testToggle.Toggled += (_, _) =>
+        {
+            if (FocusSessionService.LeversAreLocked) { DispatcherQueue.TryEnqueue(() => ReloadKeepingOpen(key)); return; }
+            SettingsService.Update(s => { if (NamedSessions.Find(s, key) is { } named) named.Test = testToggle.IsOn; });
+        };
+
         List<SettingsCard> cards =
         [
             new SettingsCard { Header = AppText.Get("NamedSessionNameHeader"), Content = nameBox },
             new SettingsCard { Header = AppText.Get("NamedSessionModeHeader"), Content = modeBox },
+            new SettingsCard
+            {
+                Header      = AppText.Get("NamedSessionTestHeader"),
+                Description = AppText.Get("NamedSessionTestDescription"),
+                Content     = testToggle,
+            },
             new SettingsCard
             {
                 Header      = AppText.Get("FocusProgramsHeader"),
@@ -161,6 +176,7 @@ public sealed partial class ProgramFocusSettingsPanel : UserControl
         _lockables.Add((nameBox, () => true, null));
         _lockables.Add((addProgram, () => true, key));
         _lockables.Add((modeBox, () => true, null));
+        _lockables.Add((testToggle, () => true, null));
         _lockables.Add((row.Delete, () => !last, null));
         _rows[key] = (row.Expander, nameBox, row.Error);
         return row.Expander;

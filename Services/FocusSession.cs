@@ -20,11 +20,13 @@ namespace FocusDesk.Services;
 /// <param name="Goal">The goal typed for the session, empty where none was. Never logged; a record
 /// written before goals existed reads as empty.</param>
 /// <param name="NamedSession">The key of the named session a Program focus session runs on.</param>
+/// <param name="Test">Whether the named session was marked Test when the session started. Copied at
+/// the start, so editing the mark never changes a running session.</param>
 internal readonly record struct FocusSessionRecord(
     DateTimeOffset StartedAt, DateTimeOffset EndsAt, bool DimsScreen, bool CoversScreen,
     bool BlocksInput = false, bool BlocksNetwork = false, bool LimitsPrograms = false,
     FocusSessionKind Kind = FocusSessionKind.ScreenBreak, string Goal = "", string? NamedSession = null,
-    ProgramFocusMode Mode = ProgramFocusMode.AllowListed);
+    ProgramFocusMode Mode = ProgramFocusMode.AllowListed, bool Test = false);
 
 /// <summary>Where a running session is kept so nothing but the clock can end it.</summary>
 internal interface IFocusSessionRecord
@@ -292,16 +294,26 @@ internal sealed class FocusSessionEngine(
     /// <summary>Called with the lock held.</summary>
     private bool InGrace() => _session is not null && _graceEndsAt is { } end && now() < end;
 
+    /// <summary>The one exception to the staged cancel: a Program focus session started on a named
+    /// session marked Test ends at the first cancel request. Every other session keeps the wait.</summary>
+    private static bool EndsAtOnce(FocusSessionRecord session) =>
+        session is { Test: true, Kind: FocusSessionKind.ProgramFocus };
+
     /// <summary>A cancel request. The first opens the wait, a repeat during it changes nothing, and
-    /// one inside the confirm window ends the session.</summary>
+    /// one inside the confirm window ends the session; a session marked Test ends at once.</summary>
     public void RequestCancel(ActionCause cause)
     {
         bool changed;
         lock (_gate)
         {
-            if (_session is null) return;
+            if (_session is not { } running) return;
 
-            switch (Compose().Stage)
+            if (EndsAtOnce(running))
+            {
+                log("Focus session cancel asked for: the session is marked Test, so it ends at once", cause);
+                Finish(cause, FocusSessionOutcome.EndedEarly);
+            }
+            else switch (Compose().Stage)
             {
                 case FocusSessionStage.Active:
                     _cancelRequestedAt = now();
@@ -438,7 +450,7 @@ internal sealed class FocusSessionEngine(
         var session = new FocusSessionRecord(
             started, started.AddMinutes(Math.Clamp(minutes, MinMinutes, MaxMinutes)),
             dimsScreen, plan.CoversScreen, blocksInput, blocksNetwork, plan.LimitsPrograms, plan.Kind, goal,
-            plan.NamedSession, plan.Mode);
+            plan.NamedSession, plan.Mode, plan.Test);
 
         // The record reaches disk before a lever moves: a crash between the two has to leave a
         // session the next start can end, never a lever nothing owns.
@@ -612,18 +624,22 @@ internal sealed class FocusSessionEngine(
         if (_session is not { } session) return FocusSnapshot.None;
 
         var stage = FocusSessionStage.Active;
+        DateTimeOffset? stageEndsAt = null;
         if (_cancelRequestedAt is { } requested)
         {
             var elapsed = now() - requested;
-            if (elapsed < FocusSessionStages.CancelWait) stage = FocusSessionStage.Ending;
+            if (elapsed < FocusSessionStages.CancelWait)
+                (stage, stageEndsAt) = (FocusSessionStage.Ending, requested + FocusSessionStages.CancelWait);
             else if (elapsed < FocusSessionStages.CancelWait + FocusSessionStages.ConfirmWindow)
-                stage = FocusSessionStage.Confirm;
+                (stage, stageEndsAt) = (FocusSessionStage.Confirm,
+                                        requested + FocusSessionStages.CancelWait + FocusSessionStages.ConfirmWindow);
         }
 
         return new FocusSnapshot(stage, session.StartedAt, session.EndsAt,
                                  session.DimsScreen, session.CoversScreen, session.BlocksInput,
                                  session.BlocksNetwork, session.LimitsPrograms, session.Kind, session.Goal,
-                                 session.NamedSession, session.Mode, InGrace() ? _graceEndsAt : null);
+                                 session.NamedSession, session.Mode, InGrace() ? _graceEndsAt : null,
+                                 EndsAtOnce(session), stageEndsAt);
     }
 
     /// <summary>Brings the stage last reported into line with the stage now, and says whether it

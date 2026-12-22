@@ -102,6 +102,27 @@ public class FocusNoLocalWayOutTests
         Assert.Equal(0, screen.Lifts);
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void OnlyASessionMarkedTestEndsAtTheFirstCancelRequest(bool programFocus, bool test, bool endsAtOnce)
+    {
+        var kind = programFocus ? FocusSessionKind.ProgramFocus : FocusSessionKind.ScreenBreak;
+        var after = endsAtOnce ? FocusSessionStage.Off : FocusSessionStage.Ending;
+        // The one named exception to the staged cancel; a screen break has no mark to carry.
+        var now = new DateTimeOffset(2026, 9, 20, 12, 0, 0, TimeSpan.Zero);
+        var engine = new FocusSessionEngine(
+            new FakeFocusLever(), new FakeFocusLever(), new FakeFocusLever(), new FakeFocusLever(),
+            new FakeFocusSessionRecord(), () => now, (_, _) => { }, programs: new FakeFocusLever());
+        engine.Arm(60, FocusSessionPlan.For(kind, blocksNetwork: false, dimsScreen: false, blocksInput: false,
+                                            test: test), "a test");
+
+        engine.RequestCancel("a test");
+
+        Assert.Equal(after, engine.Snapshot().Stage);
+    }
+
     [Fact]
     public void TheGraceCancelIsRefusedOnceTheGracePeriodHasPassed()
     {
@@ -222,16 +243,23 @@ public class FocusNoLocalWayOutTests
 
         var rows = Regex.Matches(menu, @"TrayMenuItem\.(?:Command|Toggle)\((?:(?!TrayMenuItem\.)[^;])*")
                         .Select(m => m.Value).ToArray();
-        Assert.Equal(8, rows.Length);
+        Assert.Equal(9, rows.Length);
 
         // Settings… alone also opens in the grace period, when Cancel ends the session anyway.
         Assert.Single(rows, r => r.Contains("isEnabled: settingsOpen", StringComparison.Ordinal));
         Assert.Contains(rows, r => r.StartsWith("TrayMenuItem.Command(\"Settings…\"", StringComparison.Ordinal)
                                 && r.Contains("isEnabled: settingsOpen", StringComparison.Ordinal));
 
+        // The one named exception: "End test session" is live during a session, and only while the
+        // running session is marked Test.
+        Assert.Single(rows, r => r.Contains("isEnabled: session.Test", StringComparison.Ordinal));
+        Assert.Contains(rows, r => r.StartsWith("TrayMenuItem.Command(AppText.Get(\"TrayMenuEndTestSession\")", StringComparison.Ordinal)
+                                && r.Contains("isEnabled: session.Test", StringComparison.Ordinal));
+
         // The live Exit row is only reached when the session rule allows it, in the guard above.
         var unguarded = rows.Where(r => !r.Contains("isEnabled: unlocked", StringComparison.Ordinal)
                                      && !r.Contains("isEnabled: settingsOpen", StringComparison.Ordinal)
+                                     && !r.Contains("isEnabled: session.Test", StringComparison.Ordinal)
                                      && !r.Contains("isEnabled: false", StringComparison.Ordinal)
                                      && !r.Contains("AppText.Get(\"TrayMenuExit\"),", StringComparison.Ordinal));
         Assert.Empty(unguarded);

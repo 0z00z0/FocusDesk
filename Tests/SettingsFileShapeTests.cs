@@ -61,6 +61,7 @@ public class SettingsFileShapeTests : IDisposable
         "Focus.FocusSessionGoal",
         "Focus.FocusSessionMode",
         "Focus.FocusSessionNamedSession",
+        "Focus.FocusSessionTest",
         "Focus.FocusSavedFirewall",
         "ProgramFocus",
         "ProgramFocus.NamedSessions",

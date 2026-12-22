@@ -158,12 +158,19 @@ internal static class TrayIconHost
         bool settingsOpen = unlocked || session.GraceLeft(DateTimeOffset.Now) is not null;
 
         // A line of text and never a control. A person at the keyboard cannot end a session, and
-        // nothing may put a way to here because the line looked incomplete without one. It sits
-        // directly above Settings…, where the eye lands first.
+        // nothing may put a way to here because the line looked incomplete without one; a session
+        // marked Test is the one named exception. It sits directly above Settings…, where the eye
+        // lands first.
         if (session.IsRunning)
         {
             yield return TrayMenuItem.Command(
                 FocusSessionStages.Describe(session, DateTimeOffset.Now), null, isEnabled: false);
+
+            // The one row live during a session, and only for one marked Test: it makes the same
+            // cancel request as the session switch turned off, which ends a marked session at once.
+            if (session.Test)
+                yield return TrayMenuItem.Command(AppText.Get("TrayMenuEndTestSession"), EndTestSession,
+                                                  isEnabled: session.Test);
             yield return TrayMenuItem.Separator();
         }
 
@@ -204,6 +211,15 @@ internal static class TrayIconHost
     /// component's own window. Not awaited: the menu closes on the click and the window is the
     /// answer.</summary>
     private static void CheckForUpdates() => _ = AppUpdates.CheckAndReportAsync();
+
+    /// <summary>Read again on the click, since the menu is only as current as the right click that
+    /// built it: a session not marked Test is never sent a cancel request from here.</summary>
+    private static void EndTestSession()
+    {
+        if (!FocusSessionService.Current.Test) return;
+        const string row = "End test session";
+        new MqttCommandActions(_ => ActionCause.TrayMenu(row)).SetFocusSession(false, row);
+    }
 
     /// <summary>Opens the shared About popup. No update callback is passed: the menu's own "Check for
     /// updates" is the entry point, and the About page carries the button.</summary>

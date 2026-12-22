@@ -11,9 +11,13 @@ updater reads.
 
 ## Unreleased
 
-- Another program on the same machine can list the named sessions, start one or a Screen break, and
-  read the session's state through a local named pipe, without administrator rights; it cannot stop
-  a session.
+- Another program on the same machine can list the named sessions and the Screen break with how each
+  can be ended, start one, read the session's state, ask a session to stop, and read the pipe's
+  version and a JSON Schema of every request and reply, through a local named pipe without
+  administrator rights.
+- A named session can be marked Test in Settings: a session started on it is shown as a test
+  session and ends at once when stopped from the pipe, from Home Assistant or from the tray menu's
+  "End test session", while every other session keeps the five-minute wait.
 
 ## 1.2.3
 
