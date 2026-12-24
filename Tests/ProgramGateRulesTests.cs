@@ -46,6 +46,19 @@ public class ProgramGateRulesTests
     private static GateOutcome Outcome(WindowFacts window, GateContext context) =>
         ProgramGateRules.Decide(window, context).Outcome;
 
+    /// <summary>"Block only listed": a ticked program is limited as a not-allowed one is, an unlisted
+    /// program stays usable, and FocusDesk and Windows stay usable even when ticked.</summary>
+    [Fact]
+    public void BlockOnlyListed_LimitsTheTickedProgramOnly_AndNeverTheExemptOnes()
+    {
+        var context = Context(File(Editor), File(FocusDeskPath), File(@"C:\Windows\explorer.exe")) with { BlocksListed = true };
+
+        Assert.Equal(GateOutcome.Limited, Outcome(Window(Editor), context));
+        Assert.Equal(GateOutcome.Allowed, Outcome(Window(Brave), context));
+        Assert.Equal(GateOutcome.Exempt, Outcome(Window(FocusDeskPath), context));
+        Assert.Equal(GateOutcome.Exempt, Outcome(Window(@"C:\Windows\explorer.exe"), context));
+    }
+
     // ── Windows itself ──────────────────────────────────────────────────────────────────────────
 
     /// <summary>Minimising any of these leaves the machine without a file manager, a keyboard or a

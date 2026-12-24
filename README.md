@@ -11,6 +11,8 @@ A focus session runs for one duration and is one of two kinds, chosen when it st
   - "Open marked, allow only listed": the same, and the programs ticked "Autostart" are opened when
     the session starts.
   - "Open marked, allow all others": the marked programs are opened and nothing is limited.
+  - "Block only listed programs": only the programs the session ticks "Blocked" are minimised; every
+    other program stays usable.
 
   A program already open is left alone, and a session resumed after a restart opens nothing. While
   programs open, a window lists each one over a see-through cover on every display, then reads
@@ -73,7 +75,7 @@ calls in order: set "Focus session type", then turn the session switch on. Start
 sets "Named session" between the two.
 
 The select "Program focus mode" shows and sets the mode of the named session in use, with the options
-"Allow only listed programs", "Open marked, allow only listed" and "Open marked, allow all others" in English
+"Allow only listed programs", "Open marked, allow only listed", "Open marked, allow all others" and "Block only listed" in English
 whatever language FocusDesk runs in. A mode set while no session runs is the mode Settings shows. In the grace
 period after a start it changes the running session's mode only, and opens programs as the dashboard
 does; at any other time a change while a session runs is refused.

@@ -198,13 +198,15 @@ public sealed partial class ProgramFocusSettingsPanel : UserControl
             var program = entry;
             var offer = ProgramCatalogue.OfferFor(entry, windows);
             bool canRunUsed = mode != ProgramFocusMode.OpenMarkedAllowAll;
-            bool startUsed  = mode != ProgramFocusMode.AllowListed;
+            bool startUsed  = ProgramStartRules.OpensMarked(mode);
+            bool blocks     = ProgramStartRules.BlocksListed(mode);
 
             // MinWidth 0: a check box otherwise reserves 120 wide, which is the air between the ticks.
+            // In "Block only listed" the same tick blocks the program, and a Windows program is never blocked.
             var canRun = new CheckBox
             {
-                Content   = AppText.Get("FocusProgramCanRun"),
-                IsChecked = offer == ProgramOffer.AlwaysUsable || entry.CanRun,
+                Content   = AppText.Get(blocks ? "FocusProgramBlocked" : "FocusProgramCanRun"),
+                IsChecked = offer == ProgramOffer.AlwaysUsable ? !blocks : entry.CanRun,
                 MinWidth  = 0,
             };
             canRun.Click += (_, _) => ChangePrograms(key, refused, list => FocusAllowedPrograms.SetCanRun(
@@ -232,7 +234,7 @@ public sealed partial class ProgramFocusSettingsPanel : UserControl
             string? startWhy = startUsed ? null : AppText.Get("FocusProgramStartUnusedInfo");
 
             var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            controls.Children.Add(WithHover(canRun, AppText.Get("FocusProgramCanRunInfo"), runWhy));
+            controls.Children.Add(WithHover(canRun, AppText.Get(blocks ? "FocusProgramBlockedInfo" : "FocusProgramCanRunInfo"), runWhy));
             controls.Children.Add(WithHover(start, AppText.Get("FocusProgramStartWithSessionInfo"), startWhy));
             controls.Children.Add(remove);
 
@@ -461,12 +463,14 @@ internal static class ProgramFocusText
 {
     /// <summary>The modes in the order the list offers them.</summary>
     public static readonly ProgramFocusMode[] Modes =
-        [ProgramFocusMode.AllowListed, ProgramFocusMode.OpenMarkedAllowListed, ProgramFocusMode.OpenMarkedAllowAll];
+        [ProgramFocusMode.AllowListed, ProgramFocusMode.OpenMarkedAllowListed, ProgramFocusMode.OpenMarkedAllowAll,
+         ProgramFocusMode.BlockListed];
 
     public static string ModeName(ProgramFocusMode mode) => mode switch
     {
         ProgramFocusMode.OpenMarkedAllowListed => AppText.Get("ProgramFocusModeOpenMarkedAllowListed"),
         ProgramFocusMode.OpenMarkedAllowAll    => AppText.Get("ProgramFocusModeOpenMarkedAllowAll"),
+        ProgramFocusMode.BlockListed           => AppText.Get("ProgramFocusModeBlockListed"),
         _                                      => AppText.Get("ProgramFocusModeAllowListed"),
     };
 

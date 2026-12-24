@@ -11,9 +11,13 @@ internal enum ProgramStartTrigger
 /// <summary>What each Program focus mode does, as pure decisions.</summary>
 internal static class ProgramStartRules
 {
-    public static bool OpensMarked(ProgramFocusMode mode) => mode != ProgramFocusMode.AllowListed;
+    public static bool OpensMarked(ProgramFocusMode mode) =>
+        mode is ProgramFocusMode.OpenMarkedAllowListed or ProgramFocusMode.OpenMarkedAllowAll;
 
     public static bool LimitsPrograms(ProgramFocusMode mode) => mode != ProgramFocusMode.OpenMarkedAllowAll;
+
+    /// <summary>Whether the tick on a row blocks its program rather than allowing it.</summary>
+    public static bool BlocksListed(ProgramFocusMode mode) => mode == ProgramFocusMode.BlockListed;
 
     /// <summary>Never for a screen break or a resumed session: a restart must not open programs twice.</summary>
     public static bool Opens(FocusSessionKind kind, ProgramFocusMode mode, ProgramStartTrigger how) =>

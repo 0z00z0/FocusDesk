@@ -367,7 +367,8 @@ internal sealed partial class StatusWindow : Window
         foreach (var n in stored)
         {
             _savedModes[n.Key] = n.Mode;
-            bool usable = FocusProgramLever.KeepsAProgramUsable(n.Programs, WindowsPrograms.Folder);
+            bool usable = ProgramStartRules.BlocksListed(_chosenMode ?? n.Mode)
+                          || FocusProgramLever.KeepsAProgramUsable(n.Programs, WindowsPrograms.Folder);
             bool marks = n.Programs.Any(p => p.StartWithSession);
             _programFocusPossible |= usable || marks;
             string? cannotRun = ProgramStartRules.LimitsPrograms(_chosenMode ?? n.Mode)

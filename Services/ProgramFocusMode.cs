@@ -9,6 +9,7 @@ internal enum ProgramFocusMode
     AllowListed,
     OpenMarkedAllowListed,
     OpenMarkedAllowAll,
+    BlockListed,
 }
 
 /// <summary>The words a mode is published as in Home Assistant's select. A receiver's automation
@@ -23,6 +24,7 @@ internal static class ProgramFocusModes
     {
         ProgramFocusMode.OpenMarkedAllowListed => "Open marked, allow only listed",
         ProgramFocusMode.OpenMarkedAllowAll    => "Open marked, allow all others",
+        ProgramFocusMode.BlockListed           => "Block only listed",
         _                                      => "Allow only listed programs",
     };
 

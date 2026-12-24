@@ -267,7 +267,10 @@ internal sealed class FocusSessionEngine(
 
         bool limits = ProgramStartRules.LimitsPrograms(mode);
         if (!limits && !marksAProgram) return FocusGraceChange.NothingToOpen;
-        if (limits && !session.LimitsPrograms && _programs.Refusal() is { } refusal)
+        // Between "Block only listed" and a mode that allows the list, the limit arms again on the turned-round rule.
+        bool rearms = limits && session.LimitsPrograms
+                      && ProgramStartRules.BlocksListed(mode) != ProgramStartRules.BlocksListed(session.Mode);
+        if (limits && (!session.LimitsPrograms || rearms) && _programs.Refusal() is { } refusal)
         {
             log($"Focus session mode change refused: {refusal}", cause);
             return FocusGraceChange.LeverRefused;
@@ -285,6 +288,9 @@ internal sealed class FocusSessionEngine(
             return FocusGraceChange.LeverFailed;
         }
         if (!limits && session.LimitsPrograms) _programs.Lift(cause);
+
+        if (rearms && !_programs.Engage(cause))
+            DropPrograms("the window watch could not be started again in the changed mode", cause);
 
         _leversMoved = true;
         log($"Focus session mode changed in the grace period to {mode}", cause);
