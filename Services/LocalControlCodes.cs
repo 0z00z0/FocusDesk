@@ -18,6 +18,7 @@ internal static class LocalControlCodes
             [ProgramFocusMode.AllowListed]           = "allow_listed_only",
             [ProgramFocusMode.OpenMarkedAllowListed] = "open_marked_allow_listed_only",
             [ProgramFocusMode.OpenMarkedAllowAll]    = "open_marked_allow_all_others",
+            [ProgramFocusMode.BlockListed]           = "block_listed_only",
         };
 
     private static readonly IReadOnlyDictionary<FocusSessionStage, string> StateCodes =

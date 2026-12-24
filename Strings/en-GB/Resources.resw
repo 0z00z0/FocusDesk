@@ -638,6 +638,18 @@
     <value>Open marked, allow all others</value>
     <comment>Mode 3 of a named session: the marked programs are opened and every other program may run too. Option in the mode list.</comment>
   </data>
+  <data name="ProgramFocusModeBlockListed" xml:space="preserve">
+    <value>Block only listed programs</value>
+    <comment>Mode 4 of a named session: nothing is opened, the programs ticked Blocked are blocked and every other program may run. Option in the mode list, imperative.</comment>
+  </data>
+  <data name="FocusProgramBlocked" xml:space="preserve">
+    <value>Blocked</value>
+    <comment>Checkbox on a program row in mode 4: the program is blocked during a session. One whole word, never shortened.</comment>
+  </data>
+  <data name="FocusProgramBlockedInfo" xml:space="preserve">
+    <value>The program is blocked during a session.</value>
+    <comment>Hover text on the Blocked checkbox, saying what it does, whole sentence.</comment>
+  </data>
   <data name="FocusProgramStartWithSession" xml:space="preserve">
     <value>Autostart</value>
     <comment>Checkbox on a program row: the program is opened when a session starts in a mode that opens programs. One whole word, never shortened.</comment>

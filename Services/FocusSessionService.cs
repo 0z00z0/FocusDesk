@@ -52,6 +52,9 @@ internal static class FocusSessionService
     private static readonly Lock _armGate = new();
     private static string? _arming;
 
+    // The mode being armed or changed to, so the program limit reads it before the record holds it.
+    private static ProgramFocusMode? _armingMode;
+
     /// <summary>Raised after the session or its stage moves.</summary>
     public static event Action? Changed
     {
@@ -116,8 +119,9 @@ internal static class FocusSessionService
         lock (_armGate)
         {
             _arming = plan.NamedSession;
+            _armingMode = plan.Mode;
             try { outcome = _engine.Arm(FocusStartRequest.Minutes(minutes, stored), plan, cause, goal, TimeSpan.FromSeconds(grace)); }
-            finally { _arming = null; }
+            finally { _arming = null; _armingMode = null; }
         }
 
         if (outcome == FocusArmOutcome.Armed && !openedAhead)
@@ -154,8 +158,9 @@ internal static class FocusSessionService
     {
         try
         {
-            var (entries, defaultAction) = SettingsService.Read(
-                s => (NamedSessions.ForLevers(s, _arming).Programs.ToList(), s.FocusProgramsDefaultAction));
+            var (entries, defaultAction, mode) = SettingsService.Read(
+                s => (NamedSessions.ForLevers(s, _arming).Programs.ToList(), s.FocusProgramsDefaultAction,
+                      _armingMode ?? s.FocusSessionMode));
             string windows = WindowsPrograms.Folder;
             var skip = GateContext.MachineSkipFolders();
             var signed = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
@@ -163,7 +168,8 @@ internal static class FocusSessionService
             return new GateContext(
                 entries, defaultAction, windows, Environment.ProcessPath ?? "",
                 SecurityProducts.Folders([.. skip, windows]), skip,
-                family => signed.GetOrAdd(family, StartMenuApps.IsFamilySignedByWindows));
+                family => signed.GetOrAdd(family, StartMenuApps.IsFamilySignedByWindows),
+                ProgramStartRules.BlocksListed(mode));
         }
         catch (Exception ex)
         {
@@ -181,7 +187,13 @@ internal static class FocusSessionService
     {
         var before = Current;
         bool marks = SettingsService.Read(s => NamedSessions.Find(s, before.NamedSession)?.Programs.Any(p => p.StartWithSession) ?? false);
-        var outcome = _engine.ChangeMode(mode, marks, cause);
+        FocusGraceChange outcome;
+        lock (_armGate)
+        {
+            _armingMode = mode;
+            try { outcome = _engine.ChangeMode(mode, marks, cause); }
+            finally { _armingMode = null; }
+        }
         if (outcome == FocusGraceChange.Changed && !ProgramStartRules.OpensMarked(before.Mode))
             OpenMarked(before.Kind, mode, ProgramStartTrigger.GraceChange, before.NamedSession);
         return outcome;
@@ -192,13 +204,16 @@ internal static class FocusSessionService
         && running.NamedSession == key;
 
     /// <summary>A list keeping nothing usable in a limiting mode is refused.</summary>
-    public static FocusGraceChange ChangeRunningPrograms(string key, List<FocusProgramEntry> list, ActionCause cause) =>
-        _engine.ProgramsChanged(key, limits =>
+    public static FocusGraceChange ChangeRunningPrograms(string key, List<FocusProgramEntry> list, ActionCause cause)
+    {
+        bool blocks = ProgramStartRules.BlocksListed(Current.Mode);
+        return _engine.ProgramsChanged(key, limits =>
         {
-            if (limits && !FocusProgramLever.KeepsAProgramUsable(list, WindowsPrograms.Folder)) return false;
+            if (limits && !blocks && !FocusProgramLever.KeepsAProgramUsable(list, WindowsPrograms.Folder)) return false;
             SettingsService.Update(s => { if (NamedSessions.Find(s, key) is { } session) session.Programs = list; });
             return true;
         }, cause);
+    }
 
     /// <summary>Whether a lever switch may be changed. Refused while a session runs: a lever turned
     /// off part-way through would leave its record parked with nothing owning it.</summary>

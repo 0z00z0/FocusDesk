@@ -52,10 +52,12 @@ internal sealed record GateVerdict(
 /// ProgramData, the profile root, the Programs root. The Windows folder and everything in it is
 /// skipped as well.</param>
 /// <param name="SignedByWindows">Whether a package family is one Windows signs as its own.</param>
+/// <param name="BlocksListed">"Block only listed": a ticked row blocks its program and every other
+/// program is open.</param>
 internal sealed record GateContext(
     IReadOnlyList<FocusProgramEntry> Entries, FocusProgramAction DefaultAction, string WindowsFolder,
     string OwnPath, IReadOnlyList<string> SecurityFolders, IReadOnlyList<string> SkipFolders,
-    Func<string, bool> SignedByWindows)
+    Func<string, bool> SignedByWindows, bool BlocksListed = false)
 {
     /// <summary>The folders that are never a program's own folder on this machine.</summary>
     public static IReadOnlyList<string> MachineSkipFolders()
@@ -115,6 +117,21 @@ internal static class ProgramGateRules
         if (context.SecurityFolders.Any(folder => WindowsPrograms.IsInside(process.Path, folder)))
             return Exempt(GateExemption.SecuritySoftware, process.Path);
 
+        var listed = Match(window, process, context);
+        return context.BlocksListed ? Inverted(listed, context) : listed;
+    }
+
+    /// <summary>"Block only listed" turns the decision round and keeps the handling: what the list
+    /// would allow is limited with its row's action, and everything else is allowed.</summary>
+    private static GateVerdict Inverted(GateVerdict listed, GateContext context) =>
+        listed.Outcome == GateOutcome.Allowed
+            ? new GateVerdict(GateOutcome.Limited, listed.Identifier,
+                              Action: listed.Entry?.WhenNotAllowed ?? context.DefaultAction, Entry: listed.Entry)
+            : new GateVerdict(GateOutcome.Allowed, listed.Identifier, Entry: listed.Entry);
+
+    /// <summary>The decision by the list, past the exemptions.</summary>
+    private static GateVerdict Match(WindowFacts window, ProcessFacts process, GateContext context)
+    {
         // A dialog owned by an allowed program's window, even from another process.
         if (window.Owner is { } owner && EntryFor(owner, context) is { CanRun: true } ownerEntry)
             return new GateVerdict(GateOutcome.Allowed, ownerEntry.Id, Entry: ownerEntry);

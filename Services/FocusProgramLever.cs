@@ -17,9 +17,9 @@ internal sealed class FocusProgramLever(ProgramGate gate, Func<GateContext?> con
 {
     /// <summary>Why the lever would minimise every program window, which is what happens with no row
     /// that keeps anything usable. Rows for Windows programs do not count: those are usable
-    /// anyway.</summary>
+    /// anyway. "Block only listed" keeps every unticked program usable, so it never refuses.</summary>
     internal static string? NothingKeptUsable(GateContext context) =>
-        KeepsAProgramUsable(context.Entries, context.WindowsFolder)
+        context.BlocksListed || KeepsAProgramUsable(context.Entries, context.WindowsFolder)
             ? null
             : "no program is chosen to stay usable, so every program window would be minimised";
 
