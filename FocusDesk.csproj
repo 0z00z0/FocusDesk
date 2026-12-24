@@ -10,7 +10,7 @@
 
   <PropertyGroup>
     <RootNamespace>FocusDesk</RootNamespace>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 

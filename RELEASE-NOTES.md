@@ -9,10 +9,11 @@ in the code. Newest version first; the heading is the version alone, exactly as 
 `FocusDesk.csproj`. A section never carries an installer hash: the workflow adds the one hash the
 updater reads.
 
-## Unreleased
+## 1.4.0
 
 - A named session can run in the new mode "Block only listed programs", where only the programs
-  ticked "Blocked" are minimised and every other program stays usable.
+  ticked "Blocked" are minimised and every other program stays usable; the mode can be chosen in
+  Settings, over MQTT and through the local control pipe.
 
 ## 1.3.0
 
